@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام إدارة المخازن الذكي | WMS</title>
+  <!-- خطوط جوجل الاحترافية -->
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- مكتبة قراءة الباركود بالكاميرا -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 12px;
+      --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
+    body { background-color: var(--bg); color: var(--text); line-height: 1.6; padding-bottom: 40px; }
+
+    /* الشريط العلوي */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: var(--shadow);
+    }
+    .brand { font-size: 1.25rem; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+    .sync-status { font-size: 0.85rem; padding: 4px 12px; border-radius: 20px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .sync-online { background: #dcfce7; color: #166534; }
+    .sync-loading { background: #fef3c7; color: #92400e; }
+
+    .container { max-width: 1200px; margin: 1.5rem auto; padding: 0 1rem; }
+
+    /* بطاقات الإحصائيات */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: var(--surface);
+      padding: 1.25rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .stat-card h3 { font-size: 0.9rem; color: var(--text-muted); font-weight: 600; }
+    .stat-card .value { font-size: 1.75rem; font-weight: 700; margin-top: 0.25rem; }
+
+    /* قسم المسح والعمليات السريعة */
+    .scanner-section {
+      background: var(--surface);
+      padding: 1.5rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+    .barcode-input-group {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    input, select {
+      padding: 0.75rem 1rem;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+      background: var(--surface);
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+    .barcode-input-group input { flex: 1; min-width: 220px; font-weight: 700; letter-spacing: 1px; }
+
+    button {
+      padding: 0.75rem 1.25rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: var(--bg); }
+
+    #reader { width: 100%; max-width: 450px; margin: 1rem auto 0; border-radius: 8px; overflow: hidden; display: none; }
+
+    /* لوحة التفاعل مع الصنف (تظهر عند مسح باركود) */
+    .action-panel {
+      margin-top: 1.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px dashed var(--border);
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      background: var(--bg);
+      padding: 1rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+    }
+    .stock-badge {
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 8px;
+      background: #dbeafe;
+      color: var(--primary-dark);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
+
+    /* التبويبات والجداول */
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
+    .tab-btn { background: transparent; color: var(--text-muted); padding: 0.5rem 1rem; }
+    .tab-btn.active { background: var(--primary); color: white; }
+
+    .table-container {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; text-align: right; min-width: 600px; }
+    th, td { padding: 0.9rem 1rem; border-bottom: 1px solid var(--border); }
+    th { background: var(--bg); font-weight: 700; color: var(--text-muted); font-size: 0.85rem; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fafc; }
+
+    .badge { padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 700; }
+    .badge-in { background: #dcfce7; color: #166534; }
+    .badge-out { background: #fee2e2; color: #991b1b; }
+    .badge-low { background: #fef3c7; color: #92400e; }
+
+    /* إشعارات منبثقة (Toast) */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      background: #1e293b;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.2);
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 999;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">📦 نظام المخازن الذكي</div>
+  <div style="display: flex; align-items: center; gap: 10px;">
+    <span id="syncIndicator" class="sync-status sync-loading">⏳ جاري المزامنة...</span>
+    <button class="btn-outline" onclick="fetchDatabase()" title="تحديث البيانات">🔄</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- بطاقات الملخص -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <h3>إجمالي الأصناف المعرّفة</h3>
+      <div class="value" id="statTotalItems">0</div>
+    </div>
+    <div class="stat-card">
+      <h3>إجمالي القطع بالمخزن</h3>
+      <div class="value" id="statTotalStock">0</div>
+    </div>
+    <div class="stat-card">
+      <h3>أصناف وصلت لحد الطلب</h3>
+      <div class="value" id="statLowStock" style="color: var(--danger);">0</div>
+    </div>
+    <div class="stat-card">
+      <h3>حركات اليوم</h3>
+      <div class="value" id="statTodayTx">0</div>
+    </div>
+  </div>
+
+  <!-- منطقة الباركود والعمليات -->
+  <div class="scanner-section">
+    <div class="barcode-input-group">
+      <input type="text" id="barcodeInput" placeholder="امسح الباركود أو اكتبه هنا ثم اضغط Enter..." autofocus>
+      <button class="btn-primary" onclick="handleBarcodeSearch()">🔍 بحث / فحص</button>
+      <button class="btn-outline" id="cameraBtn" onclick="toggleCamera()">📷 الكاميرا</button>
+    </div>
+
+    <!-- حاوية كاميرا الباركود -->
+    <div id="reader"></div>
+
+    <!-- لوحة الصنف الموجود (صرف وتوريد) -->
+    <div id="existingItemPanel" class="action-panel">
+      <div class="item-header">
+        <div>
+          <h2 id="itemTitle" style="font-size: 1.2rem;">اسم الصنف</h2>
+          <span id="itemMeta" style="font-size: 0.85rem; color: var(--text-muted);">الباركود: 123 | التصنيف: عام</span>
+        </div>
+        <div class="stock-badge">الرصيد الحالي: <span id="itemCurrentStock">0</span></div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>نوع الحركة</label>
+          <select id="txType">
+            <option value="IN">➕ توريد (إضافة للمخزن)</option>
+            <option value="OUT">➖ صرف (سحب من المخزن)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>الكمية</label>
+          <input type="number" id="txQty" value="1" min="1">
+        </div>
+        <div class="form-group">
+          <label>ملاحظات / رقم الإذن (اختياري)</label>
+          <input type="text" id="txNotes" placeholder="مثال: فاتورة شراء #402">
+        </div>
+        <button class="btn-success" onclick="submitTransaction()">💾 تنفيذ وتسجيل الحركة</button>
+      </div>
+    </div>
+
+    <!-- لوحة تعريف صنف جديد (إذا كان الباركود غير مسجل) -->
+    <div id="newItemPanel" class="action-panel">
+      <div style="margin-bottom: 1rem; color: var(--warning); font-weight: 700;">
+        ⚠️ هذا الباركود غير مسجل في قاعدة البيانات. قم بتعريفه كصنف جديد:
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>الباركود</label>
+          <input type="text" id="newBarcode" readonly style="background: var(--bg);">
+        </div>
+        <div class="form-group">
+          <label>اسم الصنف *</label>
+          <input type="text" id="newName" placeholder="أدخل اسم الصنف بوضوح">
+        </div>
+        <div class="form-group">
+          <label>التصنيف</label>
+          <input type="text" id="newCategory" placeholder="إلكترونيات، قطع غيار...">
+        </div>
+        <div class="form-group">
+          <label>حد التنبيه (الحد الأدنى)</label>
+          <input type="number" id="newMinStock" value="5" min="0">
+        </div>
+        <button class="btn-primary" onclick="registerNewItem()">✨ حفظ الصنف الجديد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- التبويبات: جرد المخزن / سجل الحركات -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('inventory', this)">📊 أرصدة المخزن الحالية</button>
+    <button class="tab-btn" onclick="switchTab('history', this)">📜 سجل الحركات التفصيلي</button>
+  </div>
+
+  <!-- جدول جرد المخزن -->
+  <div id="inventoryTab" class="table-container">
+    <div style="padding: 1rem; border-bottom: 1px solid var(--border);">
+      <input type="text" id="tableSearch" placeholder="🔎 فلترة سريعة بالاسم أو الباركود أو التصنيف..." style="width: 100%; max-width: 400px;" onkeyup="renderTables()">
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>الباركود</th>
+          <th>اسم الصنف</th>
+          <th>التصنيف</th>
+          <th>إجمالي الوارد</th>
+          <th>إجمالي المنصرف</th>
+          <th>الرصيد الحالي</th>
+          <th>الحالة</th>
+        </tr>
+      </thead>
+      <tbody id="inventoryBody"></tbody>
+    </table>
+  </div>
+
+  <!-- جدول سجل الحركات -->
+  <div id="historyTab" class="table-container" style="display: none;">
+    <table>
+      <thead>
+        <tr>
+          <th>التاريخ والوقت</th>
+          <th>الباركود</th>
+          <th>اسم الصنف</th>
+          <th>نوع الحركة</th>
+          <th>الكمية</th>
+          <th>ملاحظات</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  // =========================================================================
+  // ضع رابط Google Apps Script Web App الخاص بك هنا
+  // =========================================================================
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxY5sLhtG5m2h4KXKKyWk_qHgKP2kOrASLxcypf8diu8B1pUi_l3vEjkj0mA8359F16/exec";
+
+  // مخزن البيانات المحلي في الذاكرة (State) لضمان سرعة الأداء
+  let state = {
+    items: [],        // قائمة الأصناف
+    transactions: [], // سجل الحركات
+    stockMap: {}      // خريطة سريعة لحساب المخزون O(1) lookup
+  };
+
+  let html5QrCode = null;
+  let isCameraRunning = false;
+
+  // تشغيل جلب البيانات عند فتح الصفحة
+  window.addEventListener('DOMContentLoaded', () => {
+    fetchDatabase();
+    
+    // دعم قارئ الباركود الخارجي (Enter key)
+    document.getElementById('barcodeInput').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') handleBarcodeSearch();
+    });
+  });
+
+  // 1. جلب البيانات من Google Sheets
+  async function fetchDatabase() {
+    setSyncStatus('loading', '⏳ جاري التحديث...');
+    try {
+      const response = await fetch(SCRIPT_URL);
+      const data = await response.json();
+      if (data.status === 'success') {
+        state.items = data.items.map(i => ({ ...i, Barcode: String(i.Barcode).trim() }));
+        state.transactions = data.transactions.map(t => ({ ...t, Barcode: String(t.Barcode).trim(), Quantity: Number(t.Quantity) }));
+        recalculateStock();
+        renderAll();
+        setSyncStatus('online', '🟢 متصل ومُحدّث');
+      }
+    } catch (error) {
+      console.error(error);
+      setSyncStatus('loading', '⚠️ تعذر الاتصال بالخادم');
+      showToast('تأكد من وضع رابط Apps Script الصحيح واتصالك بالإنترنت');
+    }
+  }
+
+  // 2. محرك حساب المخزون من سجل الحركات (سريع جداً ويعمل في الذاكرة)
+  function recalculateStock() {
+    const map = {};
+    
+    // تهيئة جميع الأصناف المعرفة
+    state.items.forEach(item => {
+      map[item.Barcode] = {
+        ...item,
+        totalIn: 0,
+        totalOut: 0,
+        currentStock: 0
+      };
+    });
+
+    // تجميع الحركات لحساب الرصيد الفعلي
+    state.transactions.forEach(tx => {
+      if (!map[tx.Barcode]) {
+        // في حال وجود حركة لصنف تم حذفه يدوياً من الشيت
+        map[tx.Barcode] = { Barcode: tx.Barcode, Name: 'صنف غير معرف', Category: '-', MinStock: 0, totalIn: 0, totalOut: 0, currentStock: 0 };
+      }
+      if (tx.Type === 'IN') {
+        map[tx.Barcode].totalIn += tx.Quantity;
+        map[tx.Barcode].currentStock += tx.Quantity;
+      } else if (tx.Type === 'OUT') {
+        map[tx.Barcode].totalOut += tx.Quantity;
+        map[tx.Barcode].currentStock -= tx.Quantity;
+      }
+    });
+
+    state.stockMap = map;
+  }
+
+  // 3. البحث عن الباركود وتحديد الإجراء المناسب
+  function handleBarcodeSearch() {
+    const barcode = document.getElementById('barcodeInput').value.trim();
+    if (!barcode) return;
+
+    const existingPanel = document.getElementById('existingItemPanel');
+    const newPanel = document.getElementById('newItemPanel');
+    const item = state.stockMap[barcode];
+
+    if (item && item.Name !== 'صنف غير معرف') {
+      // الصنف موجود -> إظهار لوحة الصرف والتوريد
+      newPanel.style.display = 'none';
+      existingPanel.style.display = 'block';
+      
+      document.getElementById('itemTitle').textContent = item.Name;
+      document.getElementById('itemMeta').textContent = `الباركود: ${item.Barcode} | التصنيف: ${item.Category}`;
+      document.getElementById('itemCurrentStock').textContent = item.currentStock;
+      document.getElementById('txQty').value = 1;
+      document.getElementById('txNotes').value = '';
+      document.getElementById('txQty').focus();
+    } else {
+      // الصنف غير موجود -> إظهار لوحة تعريف صنف جديد
+      existingPanel.style.display = 'none';
+      newPanel.style.display = 'block';
+      
+      document.getElementById('newBarcode').value = barcode;
+      document.getElementById('newName').value = '';
+      document.getElementById('newCategory').value = '';
+      document.getElementById('newName').focus();
+    }
+  }
+
+  // 4. تسجيل صنف جديد (تحديث فوري للواجهة + إرسال بالخلفية)
+  async function registerNewItem() {
+    const barcode = document.getElementById('newBarcode').value.trim();
+    const name = document.getElementById('newName').value.trim();
+    const category = document.getElementById('newCategory').value.trim() || 'عام';
+    const minStock = Number(document.getElementById('newMinStock').value) || 5;
+
+    if (!name) {
+      showToast('يرجى إدخال اسم الصنف أولاً');
+      return;
+    }
+
+    const newItemObj = { Barcode: barcode, Name: name, Category: category, MinStock: minStock };
+    
+    // تحديث محلي فوري (Optimistic UI)
+    state.items.push(newItemObj);
+    recalculateStock();
+    renderAll();
+    handleBarcodeSearch(); // الانتقال تلقائياً لشاشة الصرف والتوريد لهذا الصنف
+    showToast(`✅ تم تعريف الصنف "${name}" بنجاح`);
+
+    // إرسال لقاعدة بيانات جوجل في الخلفية
+    sendToGoogleSheets({
+      action: 'ADD_ITEM',
+      barcode,
+      name,
+      category,
+      minStock
+    });
+  }
+
+  // 5. تنفيذ حركة صرف أو توريد
+  async function submitTransaction() {
+    const barcode = document.getElementById('barcodeInput').value.trim();
+    const type = document.getElementById('txType').value;
+    const quantity = Number(document.getElementById('txQty').value);
+    const notes = document.getElementById('txNotes').value.trim();
+    const item = state.stockMap[barcode];
+
+    if (!item || quantity <= 0) {
+      showToast('يرجى إدخال كمية صحيحة');
+      return;
+    }
+
+    // التحقق من توفر الرصيد عند الصرف
+    if (type === 'OUT' && quantity > item.currentStock) {
+      showToast(`⚠️ الرصيد غير كافٍ! المتاح حالياً: ${item.currentStock}`);
+      return;
+    }
+
+    const txObj = {
+      ID: 'TX-' + Date.now(),
+      Timestamp: new Date().toISOString(),
+      Barcode: barcode,
+      Type: type,
+      Quantity: quantity,
+      Notes: notes
+    };
+
+    // تحديث محلي فوري
+    state.transactions.push(txObj);
+    recalculateStock();
+    renderAll();
+    
+    // تحديث الرصيد المعروض في اللوحة المفتوحة
+    document.getElementById('itemCurrentStock').textContent = state.stockMap[barcode].currentStock;
+    document.getElementById('txQty').value = 1;
+    document.getElementById('txNotes').value = '';
+    document.getElementById('barcodeInput').value = '';
+    document.getElementById('barcodeInput').focus();
+
+    const actionText = type === 'IN' ? 'توريد' : 'صرف';
+    showToast(`✅ تم ${actionText} (${quantity}) من "${item.Name}"`);
+
+    // إرسال لقاعدة البيانات
+    sendToGoogleSheets({
+      action: 'ADD_TRANSACTION',
+      id: txObj.ID,
+      timestamp: txObj.Timestamp,
+      barcode: txObj.Barcode,
+      type: txObj.Type,
+      quantity: txObj.Quantity,
+      notes: txObj.Notes
+    });
+  }
+
+  // دالة الإرسال في الخلفية
+  async function sendToGoogleSheets(payload) {
+    setSyncStatus('loading', '⏳ جاري الحفظ في السحابة...');
+    try {
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors', // لتجاوز قيود CORS الخاصة بجوجل اسكريبت
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      setSyncStatus('online', '🟢 تم الحفظ والمزامنة');
+    } catch (err) {
+      console.error(err);
+      setSyncStatus('loading', '⚠️ فشل الحفظ السحابي');
+      showToast('حدث خطأ أثناء الحفظ في Google Sheets');
+    }
+  }
+
+  // 6. تحديث الواجهة والجداول والإحصائيات
+  function renderAll() {
+    const itemsList = Object.values(state.stockMap);
+    
+    // تحديث الإحصائيات
+    document.getElementById('statTotalItems').textContent = itemsList.length;
+    document.getElementById('statTotalStock').textContent = itemsList.reduce((sum, i) => sum + i.currentStock, 0);
+    document.getElementById('statLowStock').textContent = itemsList.filter(i => i.currentStock <= i.MinStock).length;
+    
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById('statTodayTx').textContent = state.transactions.filter(t => String(t.Timestamp).startsWith(todayStr)).length;
+
+    renderTables();
+  }
+
+  function renderTables() {
+    const filter = document.getElementById('tableSearch').value.toLowerCase();
+    const invBody = document.getElementById('inventoryBody');
+    const histBody = document.getElementById('historyBody');
+
+    // بناء جدول الجرد باستخدام DocumentFragment لأعلى أداء
+    const itemsList = Object.values(state.stockMap).filter(i => 
+      i.Name.toLowerCase().includes(filter) || 
+      i.Barcode.toLowerCase().includes(filter) || 
+      String(i.Category).toLowerCase().includes(filter)
+    );
+
+    invBody.innerHTML = itemsList.map(item => {
+      const isLow = item.currentStock <= item.MinStock;
+      return `
+        <tr onclick="quickSelect('${item.Barcode}')" style="cursor:pointer;">
+          <td><strong>${item.Barcode}</strong></td>
+          <td>${item.Name}</td>
+          <td>${item.Category}</td>
+          <td style="color: var(--success);">+${item.totalIn}</td>
+          <td style="color: var(--danger);">-${item.totalOut}</td>
+          <td><strong style="font-size:1.1rem;">${item.currentStock}</strong></td>
+          <td>${isLow ? '<span class="badge badge-low">منخفض</span>' : '<span class="badge badge-in">متوفر</span>'}</td>
+        </tr>
+      `;
+    }).join('');
+
+    // بناء جدول سجل الحركات (الأحدث أولاً)
+    const sortedTx = [...state.transactions].reverse().slice(0, 100); // عرض آخر 100 حركة لسرعة التصفح
+    histBody.innerHTML = sortedTx.map(tx => {
+      const itemName = state.stockMap[tx.Barcode]?.Name || 'صنف غير معرف';
+      const dateFormatted = new Date(tx.Timestamp).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
+      const typeBadge = tx.Type === 'IN' 
+        ? '<span class="badge badge-in">توريد (+)</span>' 
+        : '<span class="badge badge-out">صرف (-)</span>';
+
+      return `
+        <tr>
+          <td style="font-size:0.85rem; color:var(--text-muted);">${dateFormatted}</td>
+          <td>${tx.Barcode}</td>
+          <td><strong>${itemName}</strong></td>
+          <td>${typeBadge}</td>
+          <td><strong>${tx.Quantity}</strong></td>
+          <td style="color:var(--text-muted);">${tx.Notes || '-'}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // اختيار صنف بالضغط على صفه في الجدول
+  function quickSelect(barcode) {
+    document.getElementById('barcodeInput').value = barcode;
+    handleBarcodeSearch();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // 7. التحكم في كاميرا قراءة الباركود
+  function toggleCamera() {
+    const readerDiv = document.getElementById('reader');
+    const camBtn = document.getElementById('cameraBtn');
+
+    if (isCameraRunning) {
+      html5QrCode.stop().then(() => {
+        readerDiv.style.display = 'none';
+        camBtn.textContent = '📷 الكاميرا';
+        isCameraRunning = false;
+      });
+      return;
+    }
+
+    readerDiv.style.display = 'block';
+    camBtn.textContent = '⏹️ إيقاف الكاميرا';
+    html5QrCode = new Html5Qrcode("reader");
+
+    html5QrCode.start(
+      { facingMode: "environment" }, // الكاميرا الخلفية للموبايل
+      { fps: 10, qrbox: { width: 250, height: 150 } },
+      (decodedText) => {
+        // عند نجاح القراءة
+        document.getElementById('barcodeInput').value = decodedText;
+        handleBarcodeSearch();
+        toggleCamera(); // إغلاق الكاميرا تلقائياً بعد القراءة لتوفير البطارية
+        
+        // صوت تنبيه خفيف (Beep)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        osc.connect(audioCtx.destination);
+        osc.frequency.value = 800;
+        osc.start();
+        setTimeout(() => osc.stop(), 100);
+      },
+      () => {} // تجاهل أخطاء الإطارات الفارغة
+    ).catch(err => {
+      showToast('تعذر الوصول للكاميرا، تأكد من منح الصلاحية واستخدام HTTPS');
+      readerDiv.style.display = 'none';
+      camBtn.textContent = '📷 الكاميرا';
+    });
+
+    isCameraRunning = true;
+  }
+
+  // أدوات مساعدة للواجهة
+  function switchTab(tabName, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('inventoryTab').style.display = tabName === 'inventory' ? 'block' : 'none';
+    document.getElementById('historyTab').style.display = tabName === 'history' ? 'block' : 'none';
+  }
+
+  function setSyncStatus(type, text) {
+    const el = document.getElementById('syncIndicator');
+    el.className = `sync-status sync-${type}`;
+    el.textContent = text;
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3500);
+  }
+</script>
+
+</body>
+</html>
