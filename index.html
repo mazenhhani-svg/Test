@@ -26,7 +26,7 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
-    body { background-color: var(--bg); color: var(--text); line-height: 1.6; padding-bottom: 40px; }
+    body { background-color: var(--bg); color: var(--text); line-height: 1.6; padding-bottom: 90px; }
 
     /* الشريط العلوي */
     header {
@@ -111,6 +111,35 @@
     .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
     .btn-outline:hover { background: var(--bg); }
 
+    /* الزر الدائري العائم للكاميرا */
+    .floating-cam-btn {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: white;
+      font-size: 1.65rem;
+      padding: 0;
+      box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.5), 0 8px 10px -6px rgba(37, 99, 235, 0.3);
+      z-index: 950;
+      border: 3px solid var(--surface);
+      transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .floating-cam-btn:hover {
+      background: var(--primary-dark);
+      transform: scale(1.07);
+    }
+    .floating-cam-btn:active {
+      transform: scale(0.95);
+    }
+    .floating-cam-btn.recording {
+      background: var(--danger);
+      box-shadow: 0 10px 25px -5px rgba(239, 68, 68, 0.5);
+    }
+
     #reader { width: 100%; max-width: 450px; margin: 1rem auto 0; border-radius: 8px; overflow: hidden; display: none; }
 
     /* لوحة التفاعل مع الصنف (تظهر عند مسح باركود) */
@@ -178,8 +207,9 @@
     /* إشعارات منبثقة (Toast) */
     #toast {
       position: fixed;
-      bottom: 20px;
-      left: 20px;
+      bottom: 24px;
+      left: 24px;
+      max-width: calc(100vw - 120px);
       background: #1e293b;
       color: white;
       padding: 12px 20px;
@@ -197,7 +227,7 @@
 <body>
 
 <header>
-  <div class="brand">📦 نظام المخازن الذكي</div>
+  <div class="brand">تطبيق جرد المخزن</div>
   <div style="display: flex; align-items: center; gap: 10px;">
     <span id="syncIndicator" class="sync-status sync-loading">⏳ جاري المزامنة...</span>
     <button class="btn-outline" onclick="fetchDatabase()" title="تحديث البيانات">🔄</button>
@@ -229,8 +259,7 @@
   <div class="scanner-section">
     <div class="barcode-input-group">
       <input type="text" id="barcodeInput" placeholder="امسح الباركود أو اكتبه هنا ثم اضغط Enter..." autofocus>
-      <button class="btn-primary" onclick="handleBarcodeSearch()">🔍 بحث / فحص</button>
-      <button class="btn-outline" id="cameraBtn" onclick="toggleCamera()">📷 الكاميرا</button>
+      <button class="btn-primary" onclick="handleBarcodeSearch()">بحث</button>
     </div>
 
     <!-- حاوية كاميرا الباركود -->
@@ -295,14 +324,14 @@
 
   <!-- التبويبات: جرد المخزن / سجل الحركات -->
   <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('inventory', this)">📊 أرصدة المخزن الحالية</button>
-    <button class="tab-btn" onclick="switchTab('history', this)">📜 سجل الحركات التفصيلي</button>
+    <button class="tab-btn active" onclick="switchTab('inventory', this)">أرصدة المخزن الحالية</button>
+    <button class="tab-btn" onclick="switchTab('history', this)">سجل الحركات التفصيلي</button>
   </div>
 
   <!-- جدول جرد المخزن -->
   <div id="inventoryTab" class="table-container">
     <div style="padding: 1rem; border-bottom: 1px solid var(--border);">
-      <input type="text" id="tableSearch" placeholder="🔎 فلترة سريعة بالاسم أو الباركود أو التصنيف..." style="width: 100%; max-width: 400px;" onkeyup="renderTables()">
+      <input type="text" id="tableSearch" placeholder="فلترة سريعة بالاسم أو الباركود أو التصنيف..." style="width: 100%; max-width: 400px;" onkeyup="renderTables()">
     </div>
     <table>
       <thead>
@@ -337,6 +366,11 @@
     </table>
   </div>
 </div>
+
+<!-- الزر الدائري العائم لتشغيل الكاميرا -->
+<button id="cameraBtn" class="floating-cam-btn" onclick="toggleCamera()" title="فتح الكاميرا ومسح الباركود" aria-label="فتح الكاميرا">
+  📷
+</button>
 
 <div id="toast"></div>
 
@@ -574,7 +608,7 @@
     const invBody = document.getElementById('inventoryBody');
     const histBody = document.getElementById('historyBody');
 
-    // بناء جدول الجرد باستخدام DocumentFragment لأعلى أداء
+    // بناء جدول الجرد
     const itemsList = Object.values(state.stockMap).filter(i => 
       i.Name.toLowerCase().includes(filter) || 
       i.Barcode.toLowerCase().includes(filter) || 
@@ -597,7 +631,7 @@
     }).join('');
 
     // بناء جدول سجل الحركات (الأحدث أولاً)
-    const sortedTx = [...state.transactions].reverse().slice(0, 100); // عرض آخر 100 حركة لسرعة التصفح
+    const sortedTx = [...state.transactions].reverse().slice(0, 100);
     histBody.innerHTML = sortedTx.map(tx => {
       const itemName = state.stockMap[tx.Barcode]?.Name || 'صنف غير معرف';
       const dateFormatted = new Date(tx.Timestamp).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
@@ -625,7 +659,7 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // 7. التحكم في كاميرا قراءة الباركود
+  // 7. التحكم في كاميرا قراءة الباركود (الزر الدائري العائم)
   function toggleCamera() {
     const readerDiv = document.getElementById('reader');
     const camBtn = document.getElementById('cameraBtn');
@@ -633,14 +667,21 @@
     if (isCameraRunning) {
       html5QrCode.stop().then(() => {
         readerDiv.style.display = 'none';
-        camBtn.textContent = '📷 الكاميرا';
+        camBtn.innerHTML = '📷';
+        camBtn.title = 'فتح الكاميرا ومسح الباركود';
+        camBtn.classList.remove('recording');
         isCameraRunning = false;
       });
       return;
     }
 
+    // التمرير السلس للأعلى لإظهار إطار الكاميرا ونتيجة الفحص
+    document.querySelector('.scanner-section').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
     readerDiv.style.display = 'block';
-    camBtn.textContent = '⏹️ إيقاف الكاميرا';
+    camBtn.innerHTML = '⏹️';
+    camBtn.title = 'إيقاف الكاميرا';
+    camBtn.classList.add('recording');
     html5QrCode = new Html5Qrcode("reader");
 
     html5QrCode.start(
@@ -664,7 +705,9 @@
     ).catch(err => {
       showToast('تعذر الوصول للكاميرا، تأكد من منح الصلاحية واستخدام HTTPS');
       readerDiv.style.display = 'none';
-      camBtn.textContent = '📷 الكاميرا';
+      camBtn.innerHTML = '📷';
+      camBtn.classList.remove('recording');
+      isCameraRunning = false;
     });
 
     isCameraRunning = true;
