@@ -181,7 +181,7 @@
     .tab-btn { background: transparent; color: var(--text-muted); padding: 0.5rem 1rem; }
     .tab-btn.active { background: var(--primary); color: white; }
 
-    /* عرض أرصدة المخزن ككروت صغيرة (تمرير رأسي فقط) */
+    /* عرض الكروت الصغيرة (أرصدة المخزن + سجل الحركات المجمع) */
     .cards-wrapper {
       background: var(--surface);
       padding: 1rem;
@@ -194,7 +194,7 @@
       margin-bottom: 1rem;
       border-bottom: 1px solid var(--border);
     }
-    .inventory-grid {
+    .cards-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
       gap: 0.85rem;
@@ -238,13 +238,22 @@
       color: var(--text);
       line-height: 1.45;
     }
+    .mini-summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      flex-wrap: wrap;
+    }
     .mini-card-bottom {
       display: flex;
       justify-content: space-between;
       align-items: center;
       padding-top: 0.5rem;
       border-top: 1px dashed var(--border);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
     .mini-stock {
       font-weight: 700;
@@ -272,7 +281,9 @@
     .detail-card {
       background: var(--surface);
       width: 100%;
-      max-width: 480px;
+      max-width: 520px;
+      max-height: 88vh;
+      overflow-y: auto;
       border-radius: var(--radius);
       border: 1px solid var(--border);
       box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.15);
@@ -310,6 +321,31 @@
     }
     .metric-box span { display: block; font-size: 0.8rem; color: var(--text-muted); }
     .metric-box strong { font-size: 1.15rem; font-weight: 700; }
+
+    /* قائمة الحركات داخل كارت تفاصيل السجل */
+    .tx-log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      margin: 0.75rem 0 1.25rem;
+    }
+    .tx-log-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.7rem 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .tx-log-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
     .detail-actions {
       display: flex;
       gap: 0.75rem;
@@ -317,24 +353,11 @@
     }
     .detail-actions .btn-primary { flex: 1; }
 
-    /* جدول سجل الحركات */
-    .table-container {
-      background: var(--surface);
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-      overflow-x: auto;
-    }
-    table { width: 100%; border-collapse: collapse; text-align: right; min-width: 600px; }
-    th, td { padding: 0.9rem 1rem; border-bottom: 1px solid var(--border); }
-    th { background: var(--bg); font-weight: 700; color: var(--text-muted); font-size: 0.85rem; }
-    tr:last-child td { border-bottom: none; }
-    tr:hover td { background: #f8fafc; }
-
     .badge { padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 700; }
     .badge-in { background: #dcfce7; color: #166534; }
     .badge-out { background: #fee2e2; color: #991b1b; }
     .badge-low { background: #fef3c7; color: #92400e; }
+    .badge-neutral { background: #e2e8f0; color: #334155; }
 
     /* إشعارات منبثقة (Toast) */
     #toast {
@@ -356,7 +379,7 @@
     #toast.show { transform: translateY(0); opacity: 1; }
 
     @media (max-width: 600px) {
-      .inventory-grid { grid-template-columns: 1fr; }
+      .cards-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -467,38 +490,29 @@
   <!-- عرض أرصدة المخزن ككروت صغيرة -->
   <div id="inventoryTab" class="cards-wrapper">
     <div class="search-bar-box">
-      <input type="text" id="tableSearch" placeholder="فلترة سريعة بالاسم أو الباركود أو التصنيف..." style="width: 100%; max-width: 400px;" onkeyup="renderTables()">
+      <input type="text" id="tableSearch" placeholder="فلترة سريعة بالاسم أو الباركود أو التصنيف..." style="width: 100%; max-width: 400px;" onkeyup="renderAllViews()">
     </div>
-    <div id="inventoryCardsGrid" class="inventory-grid"></div>
+    <div id="inventoryCardsGrid" class="cards-grid"></div>
   </div>
 
-  <!-- جدول سجل الحركات -->
-  <div id="historyTab" class="table-container" style="display: none;">
-    <table>
-      <thead>
-        <tr>
-          <th>التاريخ والوقت</th>
-          <th>الباركود</th>
-          <th>اسم الصنف</th>
-          <th>نوع الحركة</th>
-          <th>الكمية</th>
-          <th>ملاحظات</th>
-        </tr>
-      </thead>
-      <tbody id="historyBody"></tbody>
-    </table>
+  <!-- عرض سجل الحركات ككروت مجمعة لكل صنف -->
+  <div id="historyTab" class="cards-wrapper" style="display: none;">
+    <div class="search-bar-box">
+      <input type="text" id="historySearch" placeholder="فلترة سجل الحركات بالاسم أو الباركود أو التصنيف..." style="width: 100%; max-width: 400px;" onkeyup="renderHistoryCards()">
+    </div>
+    <div id="historyCardsGrid" class="cards-grid"></div>
   </div>
 </div>
 
-<!-- كارت التفاصيل الكبير المنبثق عند النقر على كارت الصنف -->
-<div id="itemDetailModal" class="modal-overlay" onclick="closeDetailModalOnBackdrop(event)">
+<!-- كارت التفاصيل الكبير المنبثق لصنف المخزون -->
+<div id="itemDetailModal" class="modal-overlay" onclick="closeModalOnBackdrop(event, 'itemDetailModal')">
   <div class="detail-card">
     <div class="detail-header">
       <div>
         <h2 id="modalItemName">اسم الصنف</h2>
         <span id="modalItemBarcode" style="font-size: 0.85rem; color: var(--text-muted);">الباركود: -</span>
       </div>
-      <button class="close-modal-btn" onclick="closeDetailModal()" title="إغلاق">✕</button>
+      <button class="close-modal-btn" onclick="closeModal('itemDetailModal')" title="إغلاق">✕</button>
     </div>
 
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
@@ -527,7 +541,41 @@
 
     <div class="detail-actions">
       <button class="btn-primary" onclick="selectItemForTransaction()">⚡ اختيار الصنف لحركة مخزنية</button>
-      <button class="btn-outline" onclick="closeDetailModal()">إغلاق</button>
+      <button class="btn-outline" onclick="closeModal('itemDetailModal')">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<!-- كارت التفاصيل الكبير المنبثق لحركات صنف مجمع -->
+<div id="historyDetailModal" class="modal-overlay" onclick="closeModalOnBackdrop(event, 'historyDetailModal')">
+  <div class="detail-card">
+    <div class="detail-header">
+      <div>
+        <h2 id="histModalName">اسم الصنف</h2>
+        <span id="histModalBarcode" style="font-size: 0.85rem; color: var(--text-muted);">الباركود: -</span>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('historyDetailModal')" title="إغلاق">✕</button>
+    </div>
+
+    <div class="detail-metrics" style="margin-top: 0.5rem; margin-bottom: 0.75rem;">
+      <div class="metric-box">
+        <span>إجمالي الوارد</span>
+        <strong id="histModalTotalIn" style="color: var(--success);">+0</strong>
+      </div>
+      <div class="metric-box">
+        <span>إجمالي المنصرف</span>
+        <strong id="histModalTotalOut" style="color: var(--danger);">-0</strong>
+      </div>
+    </div>
+
+    <div style="font-size: 0.9rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">
+      سجل الحركات (<span id="histModalCount">0</span>):
+    </div>
+    <div id="histModalList" class="tx-log-list"></div>
+
+    <div class="detail-actions">
+      <button class="btn-primary" onclick="selectItemForTransaction()">⚡ اختيار الصنف لحركة مخزنية</button>
+      <button class="btn-outline" onclick="closeModal('historyDetailModal')">إغلاق</button>
     </div>
   </div>
 </div>
@@ -549,7 +597,8 @@
   let state = {
     items: [],        // قائمة الأصناف
     transactions: [], // سجل الحركات
-    stockMap: {}      // خريطة سريعة لحساب المخزون O(1) lookup
+    stockMap: {},     // خريطة سريعة لحساب المخزون O(1) lookup
+    groupedTxMap: {}  // خريطة الحركات المجمعة لكل صنف
   };
 
   let selectedModalBarcode = null;
@@ -586,9 +635,10 @@
     }
   }
 
-  // 2. محرك حساب المخزون من سجل الحركات (سريع جداً ويعمل في الذاكرة)
+  // 2. محرك حساب المخزون وتجميع الحركات لكل صنف
   function recalculateStock() {
     const map = {};
+    const grouped = {};
     
     state.items.forEach(item => {
       map[item.Barcode] = {
@@ -603,16 +653,47 @@
       if (!map[tx.Barcode]) {
         map[tx.Barcode] = { Barcode: tx.Barcode, Name: 'صنف غير معرف', Category: '-', MinStock: 0, totalIn: 0, totalOut: 0, currentStock: 0 };
       }
+
+      if (!grouped[tx.Barcode]) {
+        grouped[tx.Barcode] = {
+          barcode: tx.Barcode,
+          name: map[tx.Barcode].Name,
+          category: map[tx.Barcode].Category,
+          totalIn: 0,
+          totalOut: 0,
+          txCount: 0,
+          lastTimestamp: tx.Timestamp,
+          transactions: []
+        };
+      }
+
+      grouped[tx.Barcode].name = map[tx.Barcode].Name;
+      grouped[tx.Barcode].category = map[tx.Barcode].Category;
+      grouped[tx.Barcode].txCount += 1;
+      grouped[tx.Barcode].transactions.push(tx);
+
+      if (new Date(tx.Timestamp) >= new Date(grouped[tx.Barcode].lastTimestamp)) {
+        grouped[tx.Barcode].lastTimestamp = tx.Timestamp;
+      }
+
       if (tx.Type === 'IN') {
         map[tx.Barcode].totalIn += tx.Quantity;
         map[tx.Barcode].currentStock += tx.Quantity;
+        grouped[tx.Barcode].totalIn += tx.Quantity;
       } else if (tx.Type === 'OUT') {
         map[tx.Barcode].totalOut += tx.Quantity;
         map[tx.Barcode].currentStock -= tx.Quantity;
+        grouped[tx.Barcode].totalOut += tx.Quantity;
       }
     });
 
+    // ترتيب حركات كل صنف من الأحدث إلى الأقدم
+    Object.values(grouped).forEach(group => {
+      group.transactions.reverse();
+    });
+
     state.stockMap = map;
+    state.groupedTxMap = grouped;
   }
 
   // 3. البحث عن الباركود وتحديد الإجراء المناسب
@@ -754,13 +835,17 @@
     const todayStr = new Date().toISOString().split('T')[0];
     document.getElementById('statTodayTx').textContent = state.transactions.filter(t => String(t.Timestamp).startsWith(todayStr)).length;
 
-    renderTables();
+    renderAllViews();
   }
 
-  function renderTables() {
+  function renderAllViews() {
+    renderInventoryCards();
+    renderHistoryCards();
+  }
+
+  function renderInventoryCards() {
     const filter = document.getElementById('tableSearch').value.toLowerCase();
     const cardsGrid = document.getElementById('inventoryCardsGrid');
-    const histBody = document.getElementById('historyBody');
 
     const itemsList = Object.values(state.stockMap).filter(i => 
       i.Name.toLowerCase().includes(filter) || 
@@ -770,52 +855,72 @@
 
     if (itemsList.length === 0) {
       cardsGrid.innerHTML = `<p style="color: var(--text-muted); padding: 1rem;">لا توجد أصناف مطابقة للبحث.</p>`;
-    } else {
-      cardsGrid.innerHTML = itemsList.map(item => {
-        const isLow = item.currentStock <= item.MinStock;
-        const statusBadge = isLow
-          ? '<span class="badge badge-low">منخفض</span>'
-          : '<span class="badge badge-in">متوفر</span>';
-
-        return `
-          <div class="item-mini-card" onclick="openItemDetailModal('${item.Barcode}')">
-            <div class="mini-card-top">
-              <span class="mini-barcode"># ${item.Barcode}</span>
-              ${statusBadge}
-            </div>
-            <div class="mini-title">${item.Name}</div>
-            <div class="mini-card-bottom">
-              <span class="mini-stock">الرصيد: ${item.currentStock}</span>
-              <span class="mini-hint">عرض التفاصيل ←</span>
-            </div>
-          </div>
-        `;
-      }).join('');
+      return;
     }
 
-    // بناء جدول سجل الحركات (الأحدث أولاً)
-    const sortedTx = [...state.transactions].reverse().slice(0, 100);
-    histBody.innerHTML = sortedTx.map(tx => {
-      const itemName = state.stockMap[tx.Barcode]?.Name || 'صنف غير معرف';
-      const dateFormatted = new Date(tx.Timestamp).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
-      const typeBadge = tx.Type === 'IN' 
-        ? '<span class="badge badge-in">توريد (+)</span>' 
-        : '<span class="badge badge-out">صرف (-)</span>';
+    cardsGrid.innerHTML = itemsList.map(item => {
+      const isLow = item.currentStock <= item.MinStock;
+      const statusBadge = isLow
+        ? '<span class="badge badge-low">منخفض</span>'
+        : '<span class="badge badge-in">متوفر</span>';
 
       return `
-        <tr>
-          <td style="font-size:0.85rem; color:var(--text-muted);">${dateFormatted}</td>
-          <td>${tx.Barcode}</td>
-          <td><strong>${itemName}</strong></td>
-          <td>${typeBadge}</td>
-          <td><strong>${tx.Quantity}</strong></td>
-          <td style="color:var(--text-muted);">${tx.Notes || '-'}</td>
-        </tr>
+        <div class="item-mini-card" onclick="openItemDetailModal('${item.Barcode}')">
+          <div class="mini-card-top">
+            <span class="mini-barcode"># ${item.Barcode}</span>
+            ${statusBadge}
+          </div>
+          <div class="mini-title">${item.Name}</div>
+          <div class="mini-card-bottom">
+            <span class="mini-stock">الرصيد: ${item.currentStock}</span>
+            <span class="mini-hint">عرض التفاصيل ←</span>
+          </div>
+        </div>
       `;
     }).join('');
   }
 
-  // فتح كارت التفاصيل الكبير عند النقر على كارت صغير
+  function renderHistoryCards() {
+    const filter = document.getElementById('historySearch').value.toLowerCase();
+    const histGrid = document.getElementById('historyCardsGrid');
+
+    const groupedList = Object.values(state.groupedTxMap)
+      .filter(g => 
+        g.name.toLowerCase().includes(filter) || 
+        g.barcode.toLowerCase().includes(filter) || 
+        String(g.category).toLowerCase().includes(filter)
+      )
+      .sort((a, b) => new Date(b.lastTimestamp) - new Date(a.lastTimestamp));
+
+    if (groupedList.length === 0) {
+      histGrid.innerHTML = `<p style="color: var(--text-muted); padding: 1rem;">لا توجد حركات مسجلة مطابقة للبحث.</p>`;
+      return;
+    }
+
+    histGrid.innerHTML = groupedList.map(group => {
+      const lastDate = new Date(group.lastTimestamp).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
+
+      return `
+        <div class="item-mini-card" onclick="openHistoryDetailModal('${group.barcode}')">
+          <div class="mini-card-top">
+            <span class="mini-barcode"># ${group.barcode}</span>
+            <span class="badge badge-neutral">${group.txCount} حركات</span>
+          </div>
+          <div class="mini-title">${group.name}</div>
+          <div class="mini-summary-row">
+            <span style="color: var(--success);">وارد: +${group.totalIn}</span>
+            <span style="color: var(--danger);">منصرف: -${group.totalOut}</span>
+          </div>
+          <div class="mini-card-bottom">
+            <span class="mini-hint">آخر حركة: ${lastDate}</span>
+            <span class="mini-hint">تفاصيل الحركات ←</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // فتح كارت التفاصيل الكبير لصنف المخزون
   function openItemDetailModal(barcode) {
     const item = state.stockMap[barcode];
     if (!item) return;
@@ -838,22 +943,56 @@
     document.getElementById('itemDetailModal').classList.add('show');
   }
 
-  function closeDetailModal() {
-    document.getElementById('itemDetailModal').classList.remove('show');
-    selectedModalBarcode = null;
+  // فتح كارت التفاصيل الكبير لحركات صنف مجمع
+  function openHistoryDetailModal(barcode) {
+    const group = state.groupedTxMap[barcode];
+    if (!group) return;
+
+    selectedModalBarcode = barcode;
+    document.getElementById('histModalName').textContent = group.name;
+    document.getElementById('histModalBarcode').textContent = `الباركود: ${group.barcode} | التصنيف: ${group.category || '-'}`;
+    document.getElementById('histModalTotalIn').textContent = `+${group.totalIn}`;
+    document.getElementById('histModalTotalOut').textContent = `-${group.totalOut}`;
+    document.getElementById('histModalCount').textContent = group.txCount;
+
+    document.getElementById('histModalList').innerHTML = group.transactions.map(tx => {
+      const dateFormatted = new Date(tx.Timestamp).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
+      const typeBadge = tx.Type === 'IN'
+        ? '<span class="badge badge-in">توريد (+)</span>'
+        : '<span class="badge badge-out">صرف (-)</span>';
+
+      return `
+        <div class="tx-log-item">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              ${typeBadge}
+              <strong>الكمية: ${tx.Quantity}</strong>
+            </div>
+            <div class="tx-log-meta">${dateFormatted}${tx.Notes ? ` • ملاحظات: ${tx.Notes}` : ''}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('historyDetailModal').classList.add('show');
   }
 
-  function closeDetailModalOnBackdrop(event) {
-    if (event.target.id === 'itemDetailModal') {
-      closeDetailModal();
+  function closeModal(modalId) {
+    document.getElementById(modalId).classList.remove('show');
+  }
+
+  function closeModalOnBackdrop(event, modalId) {
+    if (event.target.id === modalId) {
+      closeModal(modalId);
     }
   }
 
-  // اختيار الصنف من الكارت الكبير لعمل حركة مخزنية عليه
+  // اختيار الصنف من أي كارت تفاصيل لعمل حركة مخزنية عليه
   function selectItemForTransaction() {
     if (!selectedModalBarcode) return;
     const barcodeToSelect = selectedModalBarcode;
-    closeDetailModal();
+    closeModal('itemDetailModal');
+    closeModal('historyDetailModal');
     document.getElementById('barcodeInput').value = barcodeToSelect;
     handleBarcodeSearch();
     document.querySelector('.scanner-section').scrollIntoView({ behavior: 'smooth', block: 'center' });
