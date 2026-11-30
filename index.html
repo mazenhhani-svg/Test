@@ -26,7 +26,7 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
-    body { background-color: var(--bg); color: var(--text); line-height: 1.6; padding-bottom: 90px; }
+    body { background-color: var(--bg); color: var(--text); line-height: 1.6; padding-bottom: 95px; overflow-x: hidden; }
 
     /* الشريط العلوي */
     header {
@@ -128,13 +128,8 @@
       border: 3px solid var(--surface);
       transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
     }
-    .floating-cam-btn:hover {
-      background: var(--primary-dark);
-      transform: scale(1.07);
-    }
-    .floating-cam-btn:active {
-      transform: scale(0.95);
-    }
+    .floating-cam-btn:hover { background: var(--primary-dark); transform: scale(1.07); }
+    .floating-cam-btn:active { transform: scale(0.95); }
     .floating-cam-btn.recording {
       background: var(--danger);
       box-shadow: 0 10px 25px -5px rgba(239, 68, 68, 0.5);
@@ -181,11 +176,148 @@
     .form-group { display: flex; flex-direction: column; gap: 4px; }
     .form-group label { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
 
-    /* التبويبات والجداول */
-    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
+    /* التبويبات */
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; flex-wrap: wrap; }
     .tab-btn { background: transparent; color: var(--text-muted); padding: 0.5rem 1rem; }
     .tab-btn.active { background: var(--primary); color: white; }
 
+    /* عرض أرصدة المخزن ككروت صغيرة (تمرير رأسي فقط) */
+    .cards-wrapper {
+      background: var(--surface);
+      padding: 1rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .search-bar-box {
+      padding-bottom: 1rem;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .inventory-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 0.85rem;
+    }
+    .item-mini-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .item-mini-card:hover {
+      border-color: var(--primary);
+      background: #ffffff;
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+    }
+    .mini-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .mini-barcode {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--surface);
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .mini-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .mini-card-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 0.5rem;
+      border-top: 1px dashed var(--border);
+      font-size: 0.88rem;
+    }
+    .mini-stock {
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+    .mini-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* كارت التفاصيل الكبير المنبثق (Modal) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 1000;
+      animation: fadeIn 0.2s ease;
+    }
+    .modal-overlay.show { display: flex; }
+    .detail-card {
+      background: var(--surface);
+      width: 100%;
+      max-width: 480px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.15);
+      padding: 1.5rem;
+      position: relative;
+    }
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .detail-header h2 { font-size: 1.15rem; line-height: 1.45; color: var(--text); }
+    .close-modal-btn {
+      background: var(--bg);
+      color: var(--text);
+      padding: 0.35rem 0.65rem;
+      font-size: 1rem;
+      border-radius: 8px;
+    }
+    .detail-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.75rem;
+      margin: 1rem 0 1.25rem;
+    }
+    .metric-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+    }
+    .metric-box span { display: block; font-size: 0.8rem; color: var(--text-muted); }
+    .metric-box strong { font-size: 1.15rem; font-weight: 700; }
+    .detail-actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .detail-actions .btn-primary { flex: 1; }
+
+    /* جدول سجل الحركات */
     .table-container {
       background: var(--surface);
       border-radius: var(--radius);
@@ -219,9 +351,13 @@
       transform: translateY(100px);
       opacity: 0;
       transition: all 0.3s ease;
-      z-index: 999;
+      z-index: 1100;
     }
     #toast.show { transform: translateY(0); opacity: 1; }
+
+    @media (max-width: 600px) {
+      .inventory-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -259,7 +395,7 @@
   <div class="scanner-section">
     <div class="barcode-input-group">
       <input type="text" id="barcodeInput" placeholder="امسح الباركود أو اكتبه هنا ثم اضغط Enter..." autofocus>
-      <button class="btn-primary" onclick="handleBarcodeSearch()">بحث</button>
+      <button class="btn-primary" onclick="handleBarcodeSearch()">بحث / فحص</button>
     </div>
 
     <!-- حاوية كاميرا الباركود -->
@@ -328,25 +464,12 @@
     <button class="tab-btn" onclick="switchTab('history', this)">سجل الحركات التفصيلي</button>
   </div>
 
-  <!-- جدول جرد المخزن -->
-  <div id="inventoryTab" class="table-container">
-    <div style="padding: 1rem; border-bottom: 1px solid var(--border);">
+  <!-- عرض أرصدة المخزن ككروت صغيرة -->
+  <div id="inventoryTab" class="cards-wrapper">
+    <div class="search-bar-box">
       <input type="text" id="tableSearch" placeholder="فلترة سريعة بالاسم أو الباركود أو التصنيف..." style="width: 100%; max-width: 400px;" onkeyup="renderTables()">
     </div>
-    <table>
-      <thead>
-        <tr>
-          <th>الباركود</th>
-          <th>اسم الصنف</th>
-          <th>التصنيف</th>
-          <th>إجمالي الوارد</th>
-          <th>إجمالي المنصرف</th>
-          <th>الرصيد الحالي</th>
-          <th>الحالة</th>
-        </tr>
-      </thead>
-      <tbody id="inventoryBody"></tbody>
-    </table>
+    <div id="inventoryCardsGrid" class="inventory-grid"></div>
   </div>
 
   <!-- جدول سجل الحركات -->
@@ -364,6 +487,48 @@
       </thead>
       <tbody id="historyBody"></tbody>
     </table>
+  </div>
+</div>
+
+<!-- كارت التفاصيل الكبير المنبثق عند النقر على كارت الصنف -->
+<div id="itemDetailModal" class="modal-overlay" onclick="closeDetailModalOnBackdrop(event)">
+  <div class="detail-card">
+    <div class="detail-header">
+      <div>
+        <h2 id="modalItemName">اسم الصنف</h2>
+        <span id="modalItemBarcode" style="font-size: 0.85rem; color: var(--text-muted);">الباركود: -</span>
+      </div>
+      <button class="close-modal-btn" onclick="closeDetailModal()" title="إغلاق">✕</button>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+      <span id="modalItemCategory" style="font-size: 0.9rem; color: var(--text-muted);">التصنيف: -</span>
+      <span id="modalItemStatus"></span>
+    </div>
+
+    <div class="detail-metrics">
+      <div class="metric-box">
+        <span>الرصيد الحالي</span>
+        <strong id="modalCurrentStock" style="color: var(--primary-dark);">0</strong>
+      </div>
+      <div class="metric-box">
+        <span>حد الطلب الأدنى</span>
+        <strong id="modalMinStock">0</strong>
+      </div>
+      <div class="metric-box">
+        <span>إجمالي الوارد</span>
+        <strong id="modalTotalIn" style="color: var(--success);">+0</strong>
+      </div>
+      <div class="metric-box">
+        <span>إجمالي المنصرف</span>
+        <strong id="modalTotalOut" style="color: var(--danger);">-0</strong>
+      </div>
+    </div>
+
+    <div class="detail-actions">
+      <button class="btn-primary" onclick="selectItemForTransaction()">⚡ اختيار الصنف لحركة مخزنية</button>
+      <button class="btn-outline" onclick="closeDetailModal()">إغلاق</button>
+    </div>
   </div>
 </div>
 
@@ -387,6 +552,7 @@
     stockMap: {}      // خريطة سريعة لحساب المخزون O(1) lookup
   };
 
+  let selectedModalBarcode = null;
   let html5QrCode = null;
   let isCameraRunning = false;
 
@@ -424,7 +590,6 @@
   function recalculateStock() {
     const map = {};
     
-    // تهيئة جميع الأصناف المعرفة
     state.items.forEach(item => {
       map[item.Barcode] = {
         ...item,
@@ -434,10 +599,8 @@
       };
     });
 
-    // تجميع الحركات لحساب الرصيد الفعلي
     state.transactions.forEach(tx => {
       if (!map[tx.Barcode]) {
-        // في حال وجود حركة لصنف تم حذفه يدوياً من الشيت
         map[tx.Barcode] = { Barcode: tx.Barcode, Name: 'صنف غير معرف', Category: '-', MinStock: 0, totalIn: 0, totalOut: 0, currentStock: 0 };
       }
       if (tx.Type === 'IN') {
@@ -462,7 +625,6 @@
     const item = state.stockMap[barcode];
 
     if (item && item.Name !== 'صنف غير معرف') {
-      // الصنف موجود -> إظهار لوحة الصرف والتوريد
       newPanel.style.display = 'none';
       existingPanel.style.display = 'block';
       
@@ -473,7 +635,6 @@
       document.getElementById('txNotes').value = '';
       document.getElementById('txQty').focus();
     } else {
-      // الصنف غير موجود -> إظهار لوحة تعريف صنف جديد
       existingPanel.style.display = 'none';
       newPanel.style.display = 'block';
       
@@ -484,7 +645,7 @@
     }
   }
 
-  // 4. تسجيل صنف جديد (تحديث فوري للواجهة + إرسال بالخلفية)
+  // 4. تسجيل صنف جديد
   async function registerNewItem() {
     const barcode = document.getElementById('newBarcode').value.trim();
     const name = document.getElementById('newName').value.trim();
@@ -498,14 +659,12 @@
 
     const newItemObj = { Barcode: barcode, Name: name, Category: category, MinStock: minStock };
     
-    // تحديث محلي فوري (Optimistic UI)
     state.items.push(newItemObj);
     recalculateStock();
     renderAll();
-    handleBarcodeSearch(); // الانتقال تلقائياً لشاشة الصرف والتوريد لهذا الصنف
+    handleBarcodeSearch();
     showToast(`✅ تم تعريف الصنف "${name}" بنجاح`);
 
-    // إرسال لقاعدة بيانات جوجل في الخلفية
     sendToGoogleSheets({
       action: 'ADD_ITEM',
       barcode,
@@ -528,7 +687,6 @@
       return;
     }
 
-    // التحقق من توفر الرصيد عند الصرف
     if (type === 'OUT' && quantity > item.currentStock) {
       showToast(`⚠️ الرصيد غير كافٍ! المتاح حالياً: ${item.currentStock}`);
       return;
@@ -543,12 +701,10 @@
       Notes: notes
     };
 
-    // تحديث محلي فوري
     state.transactions.push(txObj);
     recalculateStock();
     renderAll();
     
-    // تحديث الرصيد المعروض في اللوحة المفتوحة
     document.getElementById('itemCurrentStock').textContent = state.stockMap[barcode].currentStock;
     document.getElementById('txQty').value = 1;
     document.getElementById('txNotes').value = '';
@@ -558,7 +714,6 @@
     const actionText = type === 'IN' ? 'توريد' : 'صرف';
     showToast(`✅ تم ${actionText} (${quantity}) من "${item.Name}"`);
 
-    // إرسال لقاعدة البيانات
     sendToGoogleSheets({
       action: 'ADD_TRANSACTION',
       id: txObj.ID,
@@ -576,7 +731,7 @@
     try {
       await fetch(SCRIPT_URL, {
         method: 'POST',
-        mode: 'no-cors', // لتجاوز قيود CORS الخاصة بجوجل اسكريبت
+        mode: 'no-cors',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
@@ -588,11 +743,10 @@
     }
   }
 
-  // 6. تحديث الواجهة والجداول والإحصائيات
+  // 6. تحديث الواجهة والكروت والإحصائيات
   function renderAll() {
     const itemsList = Object.values(state.stockMap);
     
-    // تحديث الإحصائيات
     document.getElementById('statTotalItems').textContent = itemsList.length;
     document.getElementById('statTotalStock').textContent = itemsList.reduce((sum, i) => sum + i.currentStock, 0);
     document.getElementById('statLowStock').textContent = itemsList.filter(i => i.currentStock <= i.MinStock).length;
@@ -605,30 +759,39 @@
 
   function renderTables() {
     const filter = document.getElementById('tableSearch').value.toLowerCase();
-    const invBody = document.getElementById('inventoryBody');
+    const cardsGrid = document.getElementById('inventoryCardsGrid');
     const histBody = document.getElementById('historyBody');
 
-    // بناء جدول الجرد
     const itemsList = Object.values(state.stockMap).filter(i => 
       i.Name.toLowerCase().includes(filter) || 
       i.Barcode.toLowerCase().includes(filter) || 
       String(i.Category).toLowerCase().includes(filter)
     );
 
-    invBody.innerHTML = itemsList.map(item => {
-      const isLow = item.currentStock <= item.MinStock;
-      return `
-        <tr onclick="quickSelect('${item.Barcode}')" style="cursor:pointer;">
-          <td><strong>${item.Barcode}</strong></td>
-          <td>${item.Name}</td>
-          <td>${item.Category}</td>
-          <td style="color: var(--success);">+${item.totalIn}</td>
-          <td style="color: var(--danger);">-${item.totalOut}</td>
-          <td><strong style="font-size:1.1rem;">${item.currentStock}</strong></td>
-          <td>${isLow ? '<span class="badge badge-low">منخفض</span>' : '<span class="badge badge-in">متوفر</span>'}</td>
-        </tr>
-      `;
-    }).join('');
+    if (itemsList.length === 0) {
+      cardsGrid.innerHTML = `<p style="color: var(--text-muted); padding: 1rem;">لا توجد أصناف مطابقة للبحث.</p>`;
+    } else {
+      cardsGrid.innerHTML = itemsList.map(item => {
+        const isLow = item.currentStock <= item.MinStock;
+        const statusBadge = isLow
+          ? '<span class="badge badge-low">منخفض</span>'
+          : '<span class="badge badge-in">متوفر</span>';
+
+        return `
+          <div class="item-mini-card" onclick="openItemDetailModal('${item.Barcode}')">
+            <div class="mini-card-top">
+              <span class="mini-barcode"># ${item.Barcode}</span>
+              ${statusBadge}
+            </div>
+            <div class="mini-title">${item.Name}</div>
+            <div class="mini-card-bottom">
+              <span class="mini-stock">الرصيد: ${item.currentStock}</span>
+              <span class="mini-hint">عرض التفاصيل ←</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
 
     // بناء جدول سجل الحركات (الأحدث أولاً)
     const sortedTx = [...state.transactions].reverse().slice(0, 100);
@@ -652,11 +815,48 @@
     }).join('');
   }
 
-  // اختيار صنف بالضغط على صفه في الجدول
-  function quickSelect(barcode) {
-    document.getElementById('barcodeInput').value = barcode;
+  // فتح كارت التفاصيل الكبير عند النقر على كارت صغير
+  function openItemDetailModal(barcode) {
+    const item = state.stockMap[barcode];
+    if (!item) return;
+
+    selectedModalBarcode = barcode;
+    const isLow = item.currentStock <= item.MinStock;
+
+    document.getElementById('modalItemName').textContent = item.Name;
+    document.getElementById('modalItemBarcode').textContent = `الباركود: ${item.Barcode}`;
+    document.getElementById('modalItemCategory').textContent = `التصنيف: ${item.Category || '-'}`;
+    document.getElementById('modalItemStatus').innerHTML = isLow
+      ? '<span class="badge badge-low">منخفض</span>'
+      : '<span class="badge badge-in">متوفر</span>';
+
+    document.getElementById('modalCurrentStock').textContent = item.currentStock;
+    document.getElementById('modalMinStock').textContent = item.MinStock ?? 0;
+    document.getElementById('modalTotalIn').textContent = `+${item.totalIn}`;
+    document.getElementById('modalTotalOut').textContent = `-${item.totalOut}`;
+
+    document.getElementById('itemDetailModal').classList.add('show');
+  }
+
+  function closeDetailModal() {
+    document.getElementById('itemDetailModal').classList.remove('show');
+    selectedModalBarcode = null;
+  }
+
+  function closeDetailModalOnBackdrop(event) {
+    if (event.target.id === 'itemDetailModal') {
+      closeDetailModal();
+    }
+  }
+
+  // اختيار الصنف من الكارت الكبير لعمل حركة مخزنية عليه
+  function selectItemForTransaction() {
+    if (!selectedModalBarcode) return;
+    const barcodeToSelect = selectedModalBarcode;
+    closeDetailModal();
+    document.getElementById('barcodeInput').value = barcodeToSelect;
     handleBarcodeSearch();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.querySelector('.scanner-section').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   // 7. التحكم في كاميرا قراءة الباركود (الزر الدائري العائم)
@@ -675,7 +875,6 @@
       return;
     }
 
-    // التمرير السلس للأعلى لإظهار إطار الكاميرا ونتيجة الفحص
     document.querySelector('.scanner-section').scrollIntoView({ behavior: 'smooth', block: 'center' });
 
     readerDiv.style.display = 'block';
@@ -685,15 +884,13 @@
     html5QrCode = new Html5Qrcode("reader");
 
     html5QrCode.start(
-      { facingMode: "environment" }, // الكاميرا الخلفية للموبايل
+      { facingMode: "environment" },
       { fps: 10, qrbox: { width: 250, height: 150 } },
       (decodedText) => {
-        // عند نجاح القراءة
         document.getElementById('barcodeInput').value = decodedText;
         handleBarcodeSearch();
-        toggleCamera(); // إغلاق الكاميرا تلقائياً بعد القراءة لتوفير البطارية
+        toggleCamera();
         
-        // صوت تنبيه خفيف (Beep)
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const osc = audioCtx.createOscillator();
         osc.connect(audioCtx.destination);
@@ -701,7 +898,7 @@
         osc.start();
         setTimeout(() => osc.stop(), 100);
       },
-      () => {} // تجاهل أخطاء الإطارات الفارغة
+      () => {}
     ).catch(err => {
       showToast('تعذر الوصول للكاميرا، تأكد من منح الصلاحية واستخدام HTTPS');
       readerDiv.style.display = 'none';
