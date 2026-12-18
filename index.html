@@ -8,6 +8,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <!-- مكتبة قراءة الباركود بالكاميرا -->
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <!-- مكتبة تصدير البيانات إلى Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   
   <style>
     :root {
@@ -712,6 +714,29 @@
       .cards-grid { grid-template-columns: 1fr; }
       .floating-cam-btn { width: 62px; height: 62px; bottom: 20px; right: 20px; }
     }
+
+    /* تنسيق شريط البحث مع زر التصدير */
+    .search-bar-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .search-bar-box input {
+      flex: 1;
+      min-width: 240px;
+    }
+    .btn-excel {
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.28);
+      white-space: nowrap;
+    }
+    .btn-excel:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(5, 150, 105, 0.38);
+    }
   </style>
 </head>
 <body>
@@ -725,7 +750,7 @@
     </div>
     <div class="brand-text">
       <div class="brand-title">إدارة مخازن شركة الموافي</div>
-      <div class="brand-subtitle">نظام إدارة أرصدة الأصناف </div>
+      <div class="brand-subtitle">تطبيق جرد الأصناف</div>
     </div>
   </div>
 
@@ -841,7 +866,15 @@
   <!-- عرض أرصدة المخزن ككروت صغيرة -->
   <div id="inventoryTab" class="cards-wrapper">
     <div class="search-bar-box">
-      <input type="text" id="tableSearch" placeholder="فلترة سريعة بالاسم أو الباركود أو التصنيف..." style="width: 100%; max-width: 420px;" onkeyup="renderAllViews()">
+      <input type="text" id="tableSearch" placeholder="فلترة سريعة بالاسم أو الباركود أو التصنيف..." style="max-width: 420px;" onkeyup="renderAllViews()">
+      <button class="btn-excel" onclick="exportInventoryToExcel()" title="تنزيل الأرصدة النهائية بصيغة Excel">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        تنزيل Excel
+      </button>
     </div>
     <div id="inventoryCardsGrid" class="cards-grid"></div>
   </div>
@@ -1458,6 +1491,45 @@
     toast.textContent = msg;
     toast.classList.add('show');
     setTimeout(() => toast.classList.remove('show'), 3500);
+  }
+
+  // 8. تصدير الأرصدة النهائية إلى ملف Excel (كود الصنف، اسم الصنف، الكمية)
+  function exportInventoryToExcel() {
+    if (typeof XLSX === 'undefined') {
+      showToast('جاري تحميل مكتبة التصدير، يرجى المحاولة بعد لحظة');
+      return;
+    }
+
+    const itemsList = Object.values(state.stockMap);
+    if (itemsList.length === 0) {
+      showToast('لا توجد أصناف لتصديرها حالياً');
+      return;
+    }
+
+    // تجهيز البيانات بالأعمدة المطلوبة فقط
+    const rows = itemsList.map(item => ({
+      'كود الصنف': String(item.Barcode),
+      'اسم الصنف': item.Name,
+      'الكمية': Number(item.currentStock)
+    }));
+
+    // إنشاء ورقة العمل وتفعيل اتجاه العرض من اليمين لليسار (RTL)
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    worksheet['!cols'] = [
+      { wch: 18 }, // عرض عمود كود الصنف
+      { wch: 42 }, // عرض عمود اسم الصنف
+      { wch: 12 }  // عرض عمود الكمية
+    ];
+
+    const workbook = XLSX.utils.book_new();
+    workbook.Workbook = { Views: [{ RTL: true }] };
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'الأرصدة النهائية');
+
+    // تسمية الملف بتاريخ اليوم تلقائياً
+    const today = new Date().toISOString().split('T')[0];
+    XLSX.writeFile(workbook, `الأرصدة_النهائية_الموافي_${today}.xlsx`);
+
+    showToast(`✅ تم تنزيل ملف الأرصدة (${rows.length} صنف)`);
   }
 </script>
 
